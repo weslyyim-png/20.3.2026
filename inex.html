@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>長方形面積探究工具 (完整版)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .grid-film {
+            background-image: 
+                linear-gradient(to right, rgba(0, 123, 255, 0.4) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(0, 123, 255, 0.4) 1px, transparent 1px);
+            background-size: 20px 20px;
+            cursor: move;
+            border: 2px solid rgba(59, 130, 246, 0.6);
+            background-color: rgba(59, 130, 246, 0.05);
+            touch-action: none;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+            z-index: 50;
+        }
+        
+        /* 頂部 1cm 指示 (橫向) */
+        .unit-h {
+            position: absolute;
+            top: -24px;
+            left: -2px; /* 對齊邊框 */
+            width: 20px;
+            height: 20px;
+            border-left: 2px solid #1e40af;
+            border-right: 2px solid #1e40af;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: 900;
+            color: #1e40af;
+            background-color: rgba(255, 255, 255, 0.8);
+            border-radius: 2px 2px 0 0;
+        }
+        .unit-h::after {
+            content: '';
+            position: absolute;
+            bottom: -4px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: #1e40af;
+        }
+
+        /* 左側 1cm 指示 (縱向) */
+        .unit-v {
+            position: absolute;
+            top: -2px; /* 對齊邊框 */
+            left: -32px;
+            width: 28px;
+            height: 20px;
+            border-top: 2px solid #1e40af;
+            border-bottom: 2px solid #1e40af;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: 900;
+            color: #1e40af;
+            background-color: rgba(255, 255, 255, 0.8);
+            border-radius: 2px 0 0 2px;
+        }
+        .unit-v::after {
+            content: '';
+            position: absolute;
+            right: -4px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: #1e40af;
+        }
+
+        .shape {
+            position: absolute;
+            border: 2px solid rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+            transition: transform 0.2s;
+            user-select: none;
+            border-radius: 0px; /* 改為 0px 變成直角 */
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        /* 各圖形顏色定義 */
+        #rectA { background-color: #3b82f6; } /* 藍色 */
+        #rectB { background-color: #ef4444; } /* 紅色 */
+        #rectC { background-color: #10b981; } /* 綠色 */
+        #rectD { background-color: #f59e0b; } /* 橙色 */
+        #rectE { background-color: #8b5cf6; } /* 紫色 */
+
+        .input-correct { border-color: #10b981 !important; background-color: #ecfdf5; }
+        .input-wrong { border-color: #ef4444 !important; background-color: #fef2f2; }
+        
+        /* 輔助格線背景 */
+        .workspace-bg {
+            background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen p-4 md:p-6 font-sans">
+    <div class="max-w-7xl mx-auto">
+        <header class="mb-6 text-center">
+            <h1 class="text-3xl font-bold text-slate-800">長方形面積探究工具</h1>
+            <p class="text-slate-600 mt-2">使用方格膠片量度圖形。膠片左上角已標示 1cm 的長度單位。</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+            <!-- 操作區 -->
+            <div class="lg:col-span-3 space-y-6">
+                <div class="bg-white p-4 rounded-3xl shadow-inner border border-slate-200 relative overflow-hidden h-[700px] workspace-bg" id="workspace">
+                    
+                    <!-- 面積指示標記 (放於釘點紙上) -->
+                    <div class="absolute top-4 left-6 text-sm text-slate-600 font-black bg-white/90 px-3 py-1.5 rounded border border-slate-200 shadow-sm z-0 pointer-events-none">
+                        1小格 = 1cm&sup2;
+                    </div>
+
+                    <!-- 5 個彩色長方形 -->
+                    <!-- A: 4x3 (80x60px) -->
+                    <div id="rectA" class="shape" style="width: 80px; height: 60px; left: 150px; top: 100px;">A</div>
+                    <!-- B: 2x5 (40x100px) -->
+                    <div id="rectB" class="shape" style="width: 40px; height: 100px; left: 450px; top: 80px;">B</div>
+                    <!-- C: 8x3 (160x60px) -->
+                    <div id="rectC" class="shape" style="width: 160px; height: 60px; left: 150px; top: 250px;">C</div>
+                    <!-- D: 3x7 (60x140px) -->
+                    <div id="rectD" class="shape" style="width: 60px; height: 140px; left: 450px; top: 250px;">D</div>
+                    <!-- E: 12x2 (240x40px) -->
+                    <div id="rectE" class="shape" style="width: 240px; height: 40px; left: 200px; top: 480px;">E</div>
+
+                    <!-- 方格膠片 (14cm x 10cm = 280x200px) -->
+                    <div id="draggableGrid" class="grid-film absolute w-[280px] h-[200px]" style="left: 100px; top: 550px;">
+                        <!-- 左上角的 1cm 指示標記 -->
+                        <div class="unit-h">1cm</div>
+                        <div class="unit-v">1cm</div>
+                        
+                        <div class="absolute -top-12 left-8 text-xs text-blue-800 font-bold bg-white/95 px-4 py-2 rounded-xl border-2 border-blue-100 shadow-sm flex items-center gap-2">
+                            <span class="w-3 h-3 bg-blue-500 rounded-full animate-pulse"></span>
+                            拖動膠片進行量度
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <button onclick="resetPosition()" class="px-8 py-3 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition shadow-lg font-bold flex items-center gap-2 active:scale-95">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd" />
+                        </svg>
+                        重置位置
+                    </button>
+                    <div class="text-slate-500 text-sm bg-slate-50 px-4 py-2 rounded-lg border border-slate-100">
+                        💡 提示：利用膠片邊緣的 <b>1cm</b> 刻度來對齊圖形邊緣，數格子會更準確！
+                    </div>
+                </div>
+            </div>
+
+            <!-- 數據記錄區 -->
+            <div class="lg:col-span-2 space-y-4">
+                <div class="bg-white p-6 rounded-3xl shadow-md border border-slate-200">
+                    <h2 class="text-xl font-bold mb-6 flex items-center gap-2 text-slate-800 border-b pb-4">
+                        📊 探究結果記錄表
+                    </h2>
+                    
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-4 gap-2 px-2 text-[10px] font-black text-slate-400 uppercase">
+                            <div>圖形</div>
+                            <div class="text-center">長(cm)</div>
+                            <div class="text-center">闊(cm)</div>
+                            <div class="text-center">面積(cm²)</div>
+                        </div>
+
+                        <div class="flex flex-col gap-3">
+                            <!-- A -->
+                            <div class="grid grid-cols-4 gap-2 items-center p-3 rounded-2xl border-2 border-blue-50 bg-blue-50/20">
+                                <div class="font-black text-blue-600">A</div>
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" data-rect="A" data-type="length" class="border-2 rounded-xl p-2 text-center focus:ring-2 focus:ring-blue-400 outline-none transition-colors" oninput="validate(this)">
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" data-rect="A" data-type="width" class="border-2 rounded-xl p-2 text-center focus:ring-2 focus:ring-blue-400 outline-none transition-colors" oninput="validate(this)">
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" data-rect="A" data-type="area" class="border-2 rounded-xl p-2 text-center font-bold focus:ring-2 focus:ring-blue-400 outline-none transition-colors" oninput="validate(this)">
+                            </div>
+                            <!-- B -->
+                            <div class="grid grid-cols-4 gap-2 items-center p-3 rounded-2xl border-2 border-red-50 bg-red-50/20">
+                                <div class="font-black text-red-600">B</div>
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" data-rect="B" data-type="length" class="border-2 rounded-xl p-2 text-center focus:ring-2 focus:ring-red-400 outline-none transition-colors" oninput="validate(this)">
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" data-rect="B" data-type="width" class="border-2 rounded-xl p-2 text-center focus:ring-2 focus:ring-red-400 outline-none transition-colors" oninput="validate(this)">
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" data-rect="B" data-type="area" class="border-2 rounded-xl p-2 text-center font-bold focus:ring-2 focus:ring-red-400 outline-none transition-colors" oninput="validate(this)">
+                            </div>
+                            <!-- C -->
+                            <div class="grid grid-cols-4 gap-2 items-center p-3 rounded-2xl border-2 border-emerald-50 bg-emerald-50/20">
+                                <div class="font-black text-emerald-600">C</div>
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" data-rect="C" data-type="length" class="border-2 rounded-xl p-2 text-center focus:ring-2 focus:ring-emerald-400 outline-none transition-colors" oninput="validate(this)">
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" data-rect="C" data-type="width" class="border-2 rounded-xl p-2 text-center focus:ring-2 focus:ring-emerald-400 outline-none transition-colors" oninput="validate(this)">
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" data-rect="C" data-type="area" class="border-2 rounded-xl p-2 text-center font-bold focus:ring-2 focus:ring-emerald-400 outline-none transition-colors" oninput="validate(this)">
+                            </div>
+                            <!-- D -->
+                            <div class="grid grid-cols-4 gap-2 items-center p-3 rounded-2xl border-2 border-amber-50 bg-amber-50/20">
+                                <div class="font-black text-amber-600">D</div>
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" data-rect="D" data-type="length" class="border-2 rounded-xl p-2 text-center focus:ring-2 focus:ring-amber-400 outline-none transition-colors" oninput="validate(this)">
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" data-rect="D" data-type="width" class="border-2 rounded-xl p-2 text-center focus:ring-2 focus:ring-amber-400 outline-none transition-colors" oninput="validate(this)">
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" data-rect="D" data-type="area" class="border-2 rounded-xl p-2 text-center font-bold focus:ring-2 focus:ring-amber-400 outline-none transition-colors" oninput="validate(this)">
+                            </div>
+                            <!-- E -->
+                            <div class="grid grid-cols-4 gap-2 items-center p-3 rounded-2xl border-2 border-purple-50 bg-purple-50/20">
+                                <div class="font-black text-purple-600">E</div>
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" data-rect="E" data-type="length" class="border-2 rounded-xl p-2 text-center focus:ring-2 focus:ring-purple-400 outline-none transition-colors" oninput="validate(this)">
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" data-rect="E" data-type="width" class="border-2 rounded-xl p-2 text-center focus:ring-2 focus:ring-purple-400 outline-none transition-colors" oninput="validate(this)">
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" data-rect="E" data-type="area" class="border-2 rounded-xl p-2 text-center font-bold focus:ring-2 focus:ring-purple-400 outline-none transition-colors" oninput="validate(this)">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 成功完成提示 -->
+                    <div id="summary" class="mt-8 p-5 bg-indigo-600 text-white rounded-2xl hidden shadow-lg animate-bounce">
+                        <p class="text-xl font-bold flex items-center justify-center gap-2">
+                            🎉 完成！
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 正確答案設定
+        const answers = {
+            A: { length: 4, width: 3, area: 12 },
+            B: { length: 2, width: 5, area: 10 },
+            C: { length: 8, width: 3, area: 24 },
+            D: { length: 3, width: 7, area: 21 },
+            E: { length: 12, width: 2, area: 24 }
+        };
+
+        const dragEl = document.getElementById('draggableGrid');
+        let isDragging = false;
+        let offsetX, offsetY;
+
+        // 拖動事件監聽 (修正以完美支援 iPad 觸控)
+        dragEl.addEventListener('mousedown', startDrag);
+        dragEl.addEventListener('touchstart', startDrag, { passive: false });
+        window.addEventListener('mousemove', drag);
+        window.addEventListener('touchmove', drag, { passive: false });
+        window.addEventListener('mouseup', stopDrag);
+        window.addEventListener('touchend', stopDrag);
+
+        function getClient(e) {
+            return e.type.includes('touch') ? e.touches[0] : e;
+        }
+
+        function startDrag(e) {
+            // 防止 iPad 上的縮放或預設滾動行為
+            if (e.type === 'touchstart') {
+                e.preventDefault(); 
+            }
+            
+            isDragging = true;
+            const rect = dragEl.getBoundingClientRect();
+            const pointer = getClient(e);
+            
+            offsetX = pointer.clientX - rect.left;
+            offsetY = pointer.clientY - rect.top;
+            dragEl.style.transition = 'none';
+        }
+
+        function drag(e) {
+            if (!isDragging) return;
+            
+            // 防止拖動時螢幕跟著滾動
+            if (e.type === 'touchmove') {
+                e.preventDefault();
+            }
+            
+            const pointer = getClient(e);
+            const container = document.getElementById('workspace').getBoundingClientRect();
+            let x = pointer.clientX - container.left - offsetX;
+            let y = pointer.clientY - container.top - offsetY;
+
+            // 限制邊界，避免膠片拖出畫布太遠
+            x = Math.max(-120, Math.min(x, container.width - dragEl.offsetWidth + 120));
+            y = Math.max(-120, Math.min(y, container.height - dragEl.offsetHeight + 120));
+
+            dragEl.style.left = `${x}px`;
+            dragEl.style.top = `${y}px`;
+        }
+
+        function stopDrag() { 
+            isDragging = false; 
+        }
+
+        function resetPosition() {
+            dragEl.style.transition = 'all 0.5s cubic-bezier(0.19, 1, 0.22, 1)';
+            dragEl.style.left = '100px';
+            dragEl.style.top = '550px';
+        }
+
+        function validate(input) {
+            const rect = input.dataset.rect;
+            const type = input.dataset.type;
+            const val = parseInt(input.value);
+            const ans = answers[rect];
+            let isCorrect = false;
+
+            // 清空時移除狀態
+            if (isNaN(val)) {
+                input.classList.remove('input-correct', 'input-wrong');
+                checkProgress();
+                return;
+            }
+
+            if (type === 'area') {
+                isCorrect = (val === ans.area);
+            } else {
+                const otherType = (type === 'length' ? 'width' : 'length');
+                const otherInput = document.querySelector(`input[data-rect="${rect}"][data-type="${otherType}"]`);
+                const otherVal = parseInt(otherInput.value);
+
+                // 彈性判斷：長和闊的數值可以互換（例如：3x4 或 4x3 都算對）
+                if ((val === ans.length && (isNaN(otherVal) || otherVal === ans.width)) ||
+                    (val === ans.width && (isNaN(otherVal) || otherVal === ans.length)) ||
+                    (val === ans.length && otherVal === ans.width) ||
+                    (val === ans.width && otherVal === ans.length)) {
+                    isCorrect = true;
+                }
+            }
+            
+            // 根據結果添加顏色 class
+            if (isCorrect) {
+                input.classList.add('input-correct');
+                input.classList.remove('input-wrong');
+            } else {
+                input.classList.add('input-wrong');
+                input.classList.remove('input-correct');
+            }
+            
+            checkProgress();
+        }
+
+        function checkProgress() {
+            const inputs = Array.from(document.querySelectorAll('input'));
+            const correctCount = inputs.filter(i => i.classList.contains('input-correct')).length;
+            
+            // 總共有 5個圖形 x 3個空格 = 15個空格，全部答對才顯示秘密
+            if (correctCount === 15) {
+                document.getElementById('summary').classList.remove('hidden');
+            } else {
+                document.getElementById('summary').classList.add('hidden');
+            }
+        }
+    </script>
+</body>
+</html>
